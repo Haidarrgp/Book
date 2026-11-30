@@ -15,7 +15,8 @@ type Tab = "home" | "notes" | "activity" | "learn";
 const TABS: { id: Tab; label: string; icon: typeof HomeIcon }[] = [
   { id: "home", label: "الرئيسية", icon: HomeIcon },
   { id: "notes", label: "الملاحظات", icon: NotebookPen },
-  { id: "activity", label: "نشاطي", icon: BarChart3 },\n  { id: "learn", label: "المختبر", icon: Brain },
+  { id: "activity", label: "نشاطي", icon: BarChart3 },
+  { id: "learn", label: "المختبر", icon: Brain },
 ];
 
 function Shell() {
