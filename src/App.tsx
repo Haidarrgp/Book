@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, BookOpen, Home as HomeIcon, NotebookPen } from "lucide-react";
+import { BarChart3, BookOpen, Home as HomeIcon, NotebookPen, Brain } from "lucide-react";
+import { LearningHub } from "./components/LearningHub";
 import { StoreProvider, useStore } from "./lib/store";
 import type { ReaderTarget } from "./types";
 import { Home } from "./components/Home";
@@ -9,12 +10,12 @@ import { AddBookSheet, BookDetailSheet } from "./components/BookSheets";
 import { Reader } from "./reader/Reader";
 import { cn } from "./utils/cn";
 
-type Tab = "home" | "notes" | "activity";
+type Tab = "home" | "notes" | "activity" | "learn";
 
 const TABS: { id: Tab; label: string; icon: typeof HomeIcon }[] = [
   { id: "home", label: "الرئيسية", icon: HomeIcon },
   { id: "notes", label: "الملاحظات", icon: NotebookPen },
-  { id: "activity", label: "نشاطي", icon: BarChart3 },
+  { id: "activity", label: "نشاطي", icon: BarChart3 },\n  { id: "learn", label: "المختبر", icon: Brain },
 ];
 
 function Shell() {
@@ -58,7 +59,7 @@ function Shell() {
           <Home onOpen={openReader} onDetail={(b) => setDetailId(b.id)} onAdd={() => setAddOpen(true)} />
         )}
         {tab === "notes" && <NotesVault onJump={openReader} />}
-        {tab === "activity" && <Activity />}
+        {tab === "activity" && <Activity />}\n        {tab === "learn" && <LearningHub />}
       </main>
 
       <nav className="glass pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink-700/60">

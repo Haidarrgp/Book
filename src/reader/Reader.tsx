@@ -181,14 +181,10 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
   const prev = useCallback(() => viewerRef.current?.prev(), []);
   const nextOnLeft = prefs.swipeDir === "rtl";
 
-  const onTap = useCallback(
-    (ratio: number) => {
-      if (ratio < 0.22) (nextOnLeft ? next : prev)();
-      else if (ratio > 0.78) (nextOnLeft ? prev : next)();
-      else setChrome((c) => !c);
-    },
-    [next, prev, nextOnLeft],
-  );
+  const onTap = useCallback((_ratio: number) => {
+    // Tap only toggles reader controls; page changes are button-driven.
+    setChrome((c) => !c);
+  }, []);
   const onSwipe = useCallback(
     (dir: "left" | "right") => {
       const isNext = prefs.swipeDir === "rtl" ? dir === "right" : dir === "left";
@@ -474,6 +470,8 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
             </span>
           </div>
           <div className="flex items-center justify-between pb-2 pt-0.5">
+            <ToolBtn icon={<BookmarkIcon size={20} />} label="السابق" onClick={prev} />
+            <ToolBtn icon={<Play size={20} />} label="التالي" onClick={next} />
             <ToolBtn icon={<BookmarkIcon size={20} />} label="العلامات" badge={pageBookmarks.length} onClick={() => openSheet("marks")} />
             <ToolBtn icon={<StickyNote size={20} />} label="ملاحظاتي" badge={bookNotes.length} onClick={() => openSheet("notes")} />
             <ToolBtn icon={<Minus size={20} />} label="تصغير" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} />
