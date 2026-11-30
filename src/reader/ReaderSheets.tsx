@@ -1,8 +1,23 @@
-import { Bookmark as BookmarkIcon, CornerUpLeft, Minus, Moon, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Bookmark as BookmarkIcon,
+  CheckCircle2,
+  CornerUpLeft,
+  DownloadCloud,
+  Loader2,
+  Minus,
+  Moon,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  WifiOff,
+} from "lucide-react";
 import { Sheet, EmptyState, Chip } from "../components/ui";
 import type { Bookmark, Note, Prefs } from "../types";
 import { fmtNum, relativeTime } from "../lib/utils";
 import { cn } from "../utils/cn";
+import { applyUpdate, checkForUpdate, clearCachesOnly, getPWAState, subscribePWA, type PWAState } from "../lib/pwa";
 
 export function BookmarksSheet({
   open,
@@ -174,6 +189,8 @@ export function SettingsSheet({
           </button>
         )}
 
+        <PwaSection />
+
         <div>
           <div className="mb-2 font-bold">اتجاه التقليب بالسحب</div>
           <div className="flex flex-wrap gap-2">
@@ -188,5 +205,108 @@ export function SettingsSheet({
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/* ---------------- حالة التطبيق (PWA) ---------------- */
+function PwaSection() {
+  const [pwa, setPwa] = useState<PWAState | null>(null);
+  const [busy, setBusy] = useState<"" | "check" | "confirm-clear">("");
+  const [done, setDone] = useState("");
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const off = subscribePWA(setPwa);
+    return () => {
+      off();
+    };
+  }, []);
+
+  const state = pwa ?? getPWAState();
+  const supported = state.supported;
+
+  const check = async () => {
+    setBusy("check");
+    setDone("");
+    setFailed(false);
+    const found = await checkForUpdate();
+    setBusy("");
+    setDone(found ? "توجد نسخة جديدة — ستظهر رسالة التحديث." : "أنت على أحدث نسخة.");
+    window.setTimeout(() => setDone(""), 4000);
+  };
+
+  const clear = async () => {
+    if (busy !== "confirm-clear") {
+      setBusy("confirm-clear");
+      window.setTimeout(() => setBusy((b) => (b === "confirm-clear" ? "" : b)), 5000);
+      return;
+    }
+    setBusy("check");
+    await clearCachesOnly();
+    // إعادة جلب البيانات عند التحميل القادم
+    setBusy("");
+    setDone("تم مسح الملفات المؤقتة. الكتب وملاحظاتك في أمان على جهازك.");
+    window.setTimeout(() => setDone(""), 5000);
+  };
+
+  return (
+    <div className="rounded-2xl border border-ink-700 bg-ink-800/60 p-4">
+      <div className="mb-1 flex items-center gap-2 font-bold">
+        <DownloadCloud size={18} className="text-emerald-300" />
+        التطبيق والعمل دون اتصال
+      </div>
+      <div className="mb-3 space-y-1 text-xs text-ink-300">
+        {!supported ? (
+          <p>هذا المتصفح لا يدعم التثبيت والعمل دون اتصال.</p>
+        ) : state.updateReady ? (
+          <p className="text-amber-300">نسخة جديدة جاهزة للتفعيل.</p>
+        ) : state.offlineReady ? (
+          <p className="flex items-center gap-1.5 text-emerald-300">
+            <CheckCircle2 size={13} /> جاهز للعمل دون اتصال
+          </p>
+        ) : (
+          <p>جارٍ تجهيز النسخة المحلية…</p>
+        )}
+        {!state.online && (
+          <p className="flex items-center gap-1.5 text-rose-300">
+            <WifiOff size={13} /> لا يوجد اتصال الآن
+          </p>
+        )}
+        {state.version && <p className="text-ink-500">إصدار الملفات: {state.version}</p>}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {supported && state.updateReady && (
+          <button
+            onClick={() => void applyUpdate()}
+            className="flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-ink-950 active:scale-95"
+          >
+            <RotateCcw size={14} /> تطبيق التحديث وإعادة التشغيل
+          </button>
+        )}
+        <button
+          disabled={!supported || busy === "check"}
+          onClick={() => void check()}
+          className="flex items-center gap-1.5 rounded-xl bg-ink-700 px-3 py-2 text-xs font-bold text-ink-100 active:scale-95 disabled:opacity-50"
+        >
+          {busy === "check" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          فحص التحديثات
+        </button>
+        <button
+          disabled={!supported || busy === "check"}
+          onClick={() => void clear()}
+          className={cn(
+            "flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold active:scale-95 disabled:opacity-50",
+            busy === "confirm-clear" ? "bg-rose-500 text-white" : "bg-ink-700 text-rose-200",
+          )}
+        >
+          <Trash2 size={14} /> {busy === "confirm-clear" ? "تأكيد المسح" : "مسح الملفات المؤقتة"}
+        </button>
+      </div>
+      {done && <p className={cn("mt-2 text-xs", failed ? "text-rose-300" : "text-emerald-300")}>{done}</p>}
+      <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
+        مسح الملفات المؤقتة لا يحذف كتبك أو ملاحظاتك؛ فقط نسخة التطبيق المحلية (يُعاد تحميلها قبل الاستخدام دون اتصال).
+      </p>
+    </div>
   );
 }

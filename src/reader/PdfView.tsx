@@ -2,11 +2,14 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Loader2 } from "lucide-react";
 import { loadPdfjs } from "../lib/pdf";
+import { layoutPageText, naivePageText, readableChars, isScannedPage } from "../lib/textLayout";
+import { cn } from "../utils/cn";
+import { renderPageImage } from "../lib/pageImage";
 import { useGestures, type GestureCallbacks } from "./gestures";
 import type { ViewerApi, ViewerProps } from "./types";
 
 export const PdfView = forwardRef<ViewerApi, ViewerProps & { file: Blob }>(function PdfView(props, ref) {
-  const { file, initialPage, initialScroll, zoom, night, onRelocate, onReady, onError } = props;
+  const { file, initialPage, initialScroll, zoom, night, compact, onRelocate, onReady, onError } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -138,6 +141,38 @@ export const PdfView = forwardRef<ViewerApi, ViewerProps & { file: Blob }>(funct
     setPage(next);
   }, []);
 
+  /** استخراج نص صفحة منظّم + معلومات المسح الضوئي */
+  const extract = useCallback(
+    async (p: number) => {
+      const empty = { page: p, text: "", chars: 0, columns: 1, scanned: true };
+      if (!doc) return empty;
+      try {
+        const pg = await doc.getPage(p);
+        const width = pg.getViewport({ scale: 1 }).width;
+        const tc = await pg.getTextContent();
+        const items = tc.items.filter((i): i is Extract<typeof i, { str: string }> => "str" in i);
+        let laid = layoutPageText(items, { pageWidth: width });
+        if (readableChars(laid.text) < 24 && items.length) {
+          // ترتيب غير متوقع: نستخدم النص الساذج بدل ضياع المحتوى
+          const naive = naivePageText(items);
+          if (readableChars(naive) > readableChars(laid.text)) {
+            laid = { ...laid, text: naive, reordered: false };
+          }
+        }
+        return {
+          page: p,
+          text: laid.text,
+          chars: readableChars(laid.text),
+          columns: laid.columns,
+          scanned: isScannedPage(laid.text, 40),
+        };
+      } catch {
+        return empty;
+      }
+    },
+    [doc],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
@@ -145,18 +180,44 @@ export const PdfView = forwardRef<ViewerApi, ViewerProps & { file: Blob }>(funct
       prev: () => go(pageRef.current - 1),
       goToPage: go,
       goToLocation: () => {},
-      getPageText: async () => {
-        if (!doc) return "";
-        const pg = await doc.getPage(pageRef.current);
-        const tc = await pg.getTextContent();
-        return tc.items.map((i) => ("str" in i ? i.str : "")).join(" ").replace(/\s+/g, " ").trim();
+      getPageText: async () => (await extract(pageRef.current)).text,
+      getTextAt: extract,
+      getPageImage: async (p: number) => {
+        if (!doc) return null;
+        try {
+          const img = await renderPageImage(doc, p, { maxWidth: 1240, quality: 0.82 });
+          return img.dataUrl;
+        } catch {
+          return null;
+        }
       },
+      getPageWidth: async () => {
+        if (!doc) return undefined;
+        try {
+          const pg = await doc.getPage(pageRef.current);
+          return pg.getViewport({ scale: 1 }).width;
+        } catch {
+          return undefined;
+        }
+      },
+      canImage: !!doc,
     }),
-    [doc, go],
+    [doc, go, extract],
   );
 
   return (
-    <div ref={scrollRef} onScroll={onScroll} className="absolute inset-0 overflow-auto bg-ink-950 pb-28 pt-16">
+    <div
+      ref={scrollRef}
+      onScroll={onScroll}
+      className={cn(
+        "absolute inset-0 overflow-auto bg-ink-950",
+        compact ? "pb-20 pt-12" : "pb-28 pt-16",
+      )}
+      style={{
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
+    >
       <div className="mx-auto w-fit px-3">
         <canvas
           ref={canvasRef}

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "../utils/cn";
 import type { Book } from "../types";
+import { useViewport } from "../lib/useViewport";
 
 /* ---------------- Sheet / Drawer ---------------- */
 export function Sheet({
@@ -19,6 +20,9 @@ export function Sheet({
   variant?: "bottom" | "side";
   z?: number;
 }) {
+  const vp = useViewport();
+  // على الهاتف الأفقي القصير يصبح الدرج الجانبي لوحة سفلية عريضة: مساحة أوسع وأسهل للتمرير
+  const effective: "bottom" | "side" = variant === "side" && vp.landscape && vp.short ? "bottom" : variant;
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -28,30 +32,38 @@ export function Sheet({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0" style={{ zIndex: z }}>
+    <div className="fixed inset-0" style={{ zIndex: z }} role="dialog" aria-modal="true">
       <div className="absolute inset-0 animate-fade bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={cn(
           "absolute flex flex-col border-ink-700/70 bg-ink-850 shadow-2xl shadow-black/60",
-          variant === "bottom"
-            ? "inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-xl animate-sheet rounded-t-[28px] border-t"
-            : "inset-y-0 left-0 w-[min(92vw,420px)] animate-side rounded-r-[28px] border-r",
+          effective === "bottom"
+            ? // وضع عمودي: من الأسفل. وضع أفقي قصير: لوحة عريضة أعلى الشاشة تقريبًا
+              "inset-x-0 bottom-0 mx-auto max-h-[88dvh] max-w-xl animate-sheet rounded-t-[28px] border-t landscape:max-h-[96dvh] landscape:max-w-4xl"
+            : "inset-y-0 left-0 w-[min(92vw,420px)] animate-side rounded-r-[28px] border-r sm:w-[min(92vw,420px)]",
         )}
       >
-        {variant === "bottom" && (
-          <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink-600" />
+        {effective === "bottom" && (
+          <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-ink-600 compact-hide" />
         )}
-        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-4">
-          <h3 className="text-lg font-bold text-ink-100">{title}</h3>
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3 landscape:py-1.5">
+          <h3 className="truncate text-lg font-bold text-ink-100 landscape:text-base">{title}</h3>
           <button
             onClick={onClose}
             aria-label="إغلاق"
-            className="grid h-9 w-9 place-items-center rounded-full bg-ink-800 text-ink-300 active:scale-95"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink-800 text-ink-300 active:scale-95"
           >
             <X size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5" style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}>
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5"
+          style={{
+            paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
+            paddingLeft: "max(1.25rem, env(safe-area-inset-left, 0px))",
+            paddingRight: "max(1.25rem, env(safe-area-inset-right, 0px))",
+          }}
+        >
           {children}
         </div>
       </div>
@@ -195,12 +207,71 @@ export function EmptyState({
   );
 }
 
-export function Toast({ message }: { message: string | null }) {
+export function Toast({
+  message,
+  action,
+  onAction,
+}: {
+  message: string | null;
+  action?: string;
+  onAction?: () => void;
+}) {
   if (!message) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4">
-      <div className="animate-rise rounded-full border border-ink-600 bg-ink-800 px-4 py-2 text-sm text-ink-100 shadow-xl">
-        {message}
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4 pb-safe landscape:bottom-14">
+      <div className="animate-rise flex max-w-full items-center gap-3 rounded-full border border-ink-600 bg-ink-800 py-2 pe-2 ps-4 text-sm text-ink-100 shadow-xl">
+        <span className="min-w-0 truncate">{message}</span>
+        {action && (
+          <button
+            onClick={onAction}
+            className="pointer-events-auto shrink-0 rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-ink-950 active:scale-95"
+          >
+            {action}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** شريط تنبيه سفلي صغير غير عائق (للتحديثات وحالة الاتصال) */
+export function Banner({
+  message,
+  action,
+  onAction,
+  onDismiss,
+  tone = "amber",
+}: {
+  message: string;
+  action?: string;
+  onAction?: () => void;
+  onDismiss?: () => void;
+  tone?: "amber" | "rose" | "emerald";
+}) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[95] flex justify-center px-3 pb-[max(5.25rem,calc(env(safe-area-inset-bottom,0px)+4.25rem))] landscape:pb-[max(4.25rem,calc(env(safe-area-inset-bottom,0px)+3.25rem))]">
+      <div
+        className={cn(
+          "animate-rise pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-2xl border px-3 py-2 text-sm shadow-2xl shadow-black/40 backdrop-blur",
+          tone === "amber" && "border-amber-400/40 bg-ink-850/95 text-amber-100",
+          tone === "rose" && "border-rose-500/40 bg-ink-850/95 text-rose-100",
+          tone === "emerald" && "border-emerald-400/40 bg-ink-850/95 text-emerald-100",
+        )}
+      >
+        <span className="min-w-0 flex-1 leading-snug">{message}</span>
+        {action && (
+          <button
+            onClick={onAction}
+            className="shrink-0 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-ink-950 active:scale-95"
+          >
+            {action}
+          </button>
+        )}
+        {onDismiss && (
+          <button onClick={onDismiss} aria-label="إخفاء" className="shrink-0 rounded-full p-1.5 text-ink-300 active:scale-95">
+            <X size={14} />
+          </button>
+        )}
       </div>
     </div>
   );

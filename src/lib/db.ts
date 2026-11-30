@@ -11,7 +11,17 @@ interface KBDB extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<KBDB>> | null = null;
 
+/** هل IndexedDB متاح؟ (المتصفح الخاص/بعض WebViews يحجب التخزين) */
+export function hasStorage() {
+  try {
+    return typeof indexedDB !== "undefined" && indexedDB !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function getDB() {
+  if (!hasStorage()) return Promise.reject(new Error("التخزين المحلي غير متاح على هذا المتصفح."));
   if (!dbPromise) {
     dbPromise = openDB<KBDB>("knowledge-hub", 1, {
       upgrade(db) {

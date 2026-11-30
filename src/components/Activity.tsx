@@ -41,7 +41,7 @@ export function Activity() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 px-4 pb-32 pt-safe">
+    <div className="mx-auto max-w-2xl space-y-5 px-4 pb-6 pt-safe">
       <header className="pt-5">
         <h1 className="text-2xl font-bold">نشاطي</h1>
         <p className="text-sm text-ink-300">تابع عاداتك القرائية وإعداداتك</p>
