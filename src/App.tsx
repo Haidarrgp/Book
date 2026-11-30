@@ -9,6 +9,8 @@ import { Activity } from "./components/Activity";
 import { AddBookSheet, BookDetailSheet } from "./components/BookSheets";
 import { Reader } from "./reader/Reader";
 import { cn } from "./utils/cn";
+import { Banner } from "./components/ui";
+import { applyUpdate, checkForUpdate, subscribePWA, type PWAState } from "./lib/pwa";
 
 type Tab = "home" | "notes" | "activity" | "learn";
 
@@ -25,11 +27,35 @@ function Shell() {
   const [reader, setReader] = useState<ReaderTarget | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [pwa, setPwa] = useState<PWAState | null>(null);
+  const [offlineDismissed, setOfflineDismissed] = useState(false);
+  const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    const off = subscribePWA(setPwa);
+    return () => {
+      off();
+    };
+  }, []);
+  useEffect(() => {
+    if (!pwa?.online) setOfflineDismissed(false);
+  }, [pwa?.online]);
+
+  const doUpdate = async () => {
+    setUpdating(true);
+    await applyUpdate();
+  };
 
   const openReader = useCallback((t: ReaderTarget) => {
     history.pushState({ reader: true }, "");
     setReader(t);
   }, []);
+
+  // فحص هادئ للتحديثات عند العودة للرئيسية
+  useEffect(() => {
+    if (tab !== "home" || reader) return;
+    void checkForUpdate();
+  }, [tab, reader]);
 
   const closeReader = useCallback(() => {
     if (history.state?.reader) history.back();
@@ -55,7 +81,7 @@ function Shell() {
 
   return (
     <div className="relative mx-auto h-full max-w-3xl">
-      <main className="h-full overflow-y-auto">
+      <main className="app-main h-full overflow-y-auto">
         {tab === "home" && (
           <Home onOpen={openReader} onDetail={(b) => setDetailId(b.id)} onAdd={() => setAddOpen(true)} />
         )}
@@ -63,7 +89,7 @@ function Shell() {
         {tab === "activity" && <Activity />}\n        {tab === "learn" && <LearningHub />}
       </main>
 
-      <nav className="glass pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink-700/60">
+      <nav className="app-nav glass pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink-700/60">
         <div className="mx-auto flex max-w-3xl items-stretch justify-around px-3 pt-1.5">
           {TABS.map((t) => {
             const Icon = t.icon;
@@ -99,6 +125,23 @@ function Shell() {
 
       <BookDetailSheet bookId={detailId} onClose={() => setDetailId(null)} onOpen={openReader} />
       <AddBookSheet open={addOpen} onClose={() => setAddOpen(false)} onAdded={(b) => setDetailId(b.id)} />
+
+      {/* إشعار تحديث التطبيق — لا يقطع القراءة، ويُطبّق بقرار المستخدم */}
+      {pwa?.updateReady && (
+        <Banner
+          message={updating ? "جارٍ تحديث التطبيق…" : "تحديث جديد جاهز — أعد التشغيل لتحصل عليه."}
+          action={updating ? undefined : "تحديث الآن"}
+          onAction={() => void doUpdate()}
+          onDismiss={() => setUpdating(false)}
+        />
+      )}
+      {pwa && !pwa.online && !offlineDismissed && (
+        <Banner
+          tone="rose"
+          message="لا يوجد اتصال — القراءة والملاحظات تعمل، والمزامنة تتوقف مؤقتًا."
+          onDismiss={() => setOfflineDismissed(true)}
+        />
+      )}
 
       {reader && <Reader key={reader.bookId + (reader.page ?? "") + (reader.location ?? "")} target={reader} onClose={closeReader} />}
     </div>

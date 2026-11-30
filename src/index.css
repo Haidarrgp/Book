@@ -67,6 +67,29 @@ body {
 .pt-safe { padding-top: env(safe-area-inset-top); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 
+/* شريط التنقل السفلي: الطول الفعلي (2.75rem محتوى + المنطقة الآمنة) */
+.app-nav { --nav-h: calc(2.75rem + env(safe-area-inset-bottom, 0px)); }
+/* المحتوى الرئيسي يحجز ارتفاع الشريط حتى لا يُغطّى أي عنصر في أي اتجاه */
+.app-main { padding-bottom: calc(var(--nav-h, 4.25rem) + 1rem); }
+/* بديل أمان للمتصفحات التي لا تدعم safe-area (يحفظها كقيمة صحيحة دائمًا) */
+.pt-safe { padding-top: max(0px, env(safe-area-inset-top, 0px)); }
+.pb-safe { padding-bottom: max(0px, env(safe-area-inset-bottom, 0px)); }
+
+/* ------------------------------------------------------------------ */
+/*  الوضع الأفقي (الهاتف المقلوب) — توفير المساحة الرأسية              */
+/* ------------------------------------------------------------------ */
+:root {
+  --reader-chrome-top: 3.5rem;
+  --reader-chrome-bottom: 6.5rem;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --reader-chrome-top: 2.75rem;
+    --reader-chrome-bottom: 4.25rem;
+  }
+}
+
 .glass {
   background: rgba(24, 27, 33, 0.82);
   backdrop-filter: blur(18px);
@@ -125,6 +148,33 @@ input[type="range"].slider::-moz-range-thumb {
 
 .reader-prose p {
   margin: 0 0 1.1em;
+}
+
+/* في الوضع الأفقي القصير: نقلّل زخرفة الصفحات ونمنع الرجفان */
+@media (orientation: landscape) and (max-height: 560px) {
+  .reader-prose {
+    column-gap: 2.5rem;
+  }
+  .reader-prose p {
+    margin: 0 0 0.7em;
+  }
+  .no-landscape {
+    display: none !important;
+  }
+}
+
+/* تقليل الارتفاع في الشاشات القصيرة عمومًا (سطح مكتب صغير/هاتف أفقي) */
+@media (max-height: 520px) {
+  .compact-hide {
+    display: none !important;
+  }
+}
+
+/* دعم شاشات العرض العريضة للقارئ: هامش جانبي أوسع */
+@media (min-aspect-ratio: 4/3) and (min-width: 900px) {
+  .reader-shell {
+    max-width: 60rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

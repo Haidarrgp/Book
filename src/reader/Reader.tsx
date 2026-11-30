@@ -30,6 +30,7 @@ import { SummaryView } from "./SummaryView";
 import { AIDrawer } from "./AIDrawer";
 import { BookmarksSheet, BookNotesSheet, SettingsSheet } from "./ReaderSheets";
 import { FOCUS_SECONDS, useReadingClock } from "./useReadingClock";
+import { useViewport } from "../lib/useViewport";
 import type { RelocateInfo, ViewerApi } from "./types";
 
 export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () => void }) {
@@ -62,6 +63,9 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
   const [sheet, setSheet] = useState<null | "note" | "marks" | "notes" | "settings" | "ai">(null);
   const [selection, setSelection] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  // استجابة تغيّر الاتجاه/المقاس أثناء القراءة (تدوير الهاتف)
+  const vp = useViewport();
+  const shortScreen = vp.short;
   const pendingEpubPage = useRef<number | null>(
     book?.format === "epub" && target.page && !target.location ? target.page : null,
   );
@@ -258,12 +262,6 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
     else viewerRef.current?.goToPage(page);
   };
 
-  const getText = async () => {
-    const sel = window.getSelection()?.toString().trim();
-    if (sel && sel.length > 20) return sel;
-    return (await viewerRef.current?.getPageText()) ?? "";
-  };
-
   const openSheet = (s: typeof sheet) => {
     setSelection(window.getSelection()?.toString().trim().slice(0, 600) ?? "");
     setSheet(s);
@@ -281,10 +279,11 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
     }
   };
 
+  // عند إعادة التركيب (تدوير الشاشة) نستأنف من الموضع الحالي لا من موضع الفتح
   const viewerProps = {
-    initialPage: init.current!.page,
-    initialScroll: init.current!.scroll,
-    initialLocation: init.current!.location,
+    initialPage: Math.max(1, cur.page || init.current!.page),
+    initialScroll: cur.scrollTop ?? init.current!.scroll,
+    initialLocation: cur.location ?? init.current!.location,
     zoom,
     night,
     onRelocate,
@@ -292,6 +291,7 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
     onError: setError,
     onTap,
     onSwipe,
+    compact: shortScreen,
   };
 
   const attachMissing = async (f?: File) => {
@@ -308,7 +308,7 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 z-40 select-none overflow-hidden bg-ink-950 text-ink-100 animate-fade">
+    <div className="fixed inset-0 z-[60] select-none overflow-hidden bg-ink-950 text-ink-100 animate-fade">
       {/* منطقة القراءة */}
       {fileState === "loading" && (
         <div className="absolute inset-0 grid place-items-center text-amber-400">
@@ -341,10 +341,14 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
         </div>
       )}
 
-      {fileState === "ok" && format === "pdf" && file && <PdfView key={`${bookId}-pdf`} ref={viewerRef} file={file} {...viewerProps} />}
-      {fileState === "ok" && format === "epub" && file && <EpubView key={`${bookId}-epub`} ref={viewerRef} file={file} {...viewerProps} />}
+      {fileState === "ok" && format === "pdf" && file && (
+        <PdfView key={`${bookId}-pdf-${vp.landscape ? "l" : "p"}`} ref={viewerRef} file={file} {...viewerProps} />
+      )}
+      {fileState === "ok" && format === "epub" && file && (
+        <EpubView key={`${bookId}-epub-${vp.landscape ? "l" : "p"}`} ref={viewerRef} file={file} {...viewerProps} />
+      )}
       {fileState === "ok" && format === "summary" && (
-        <SummaryView key={`${bookId}-sum`} ref={viewerRef} seedKey={book.seedKey} {...viewerProps} />
+        <SummaryView key={`${bookId}-sum-${vp.landscape ? "l" : "p"}`} ref={viewerRef} seedKey={book.seedKey} {...viewerProps} />
       )}
 
       {/* شريط التقدم الرفيع عند إخفاء الأشرطة */}
@@ -372,7 +376,16 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
           chrome ? "translate-y-0" : "-translate-y-full",
         )}
       >
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-1.5 px-2.5">
+        <div
+          className={cn(
+            "mx-auto flex max-w-3xl items-center gap-1.5 px-2.5",
+            shortScreen ? "h-11" : "h-14",
+          )}
+          style={{
+            paddingLeft: "max(0.625rem, env(safe-area-inset-left, 0px))",
+            paddingRight: "max(0.625rem, env(safe-area-inset-right, 0px))",
+          }}
+        >
           <button
             onClick={onClose}
             aria-label="رجوع"
@@ -431,9 +444,17 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
         onClick={() => openSheet("note")}
         aria-label="ملاحظة سريعة"
         className={cn(
-          "absolute left-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-ink-950 shadow-xl shadow-amber-500/30 transition-all duration-300 active:scale-90",
-          chrome ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom))]" : "bottom-10 opacity-60",
+          "absolute z-30 grid place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-ink-950 shadow-xl shadow-amber-500/30 transition-all duration-300 active:scale-90",
+          shortScreen ? "h-11 w-11" : "h-14 w-14",
+          chrome
+            ? shortScreen
+              ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]"
+              : "bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))]"
+            : shortScreen
+              ? "bottom-3 opacity-60"
+              : "bottom-10 opacity-60",
         )}
+        style={{ left: "max(1rem, env(safe-area-inset-left, 0px))" }}
       >
         <PenLine size={24} />
       </button>
@@ -445,7 +466,13 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
           chrome ? "translate-y-0" : "translate-y-full",
         )}
       >
-        <div className="mx-auto max-w-3xl px-4 pt-2">
+        <div
+          className={cn("mx-auto max-w-3xl px-4", shortScreen ? "pt-1" : "pt-2")}
+          style={{
+            paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))",
+            paddingRight: "max(1rem, env(safe-area-inset-right, 0px))",
+          }}
+        >
           <div className="flex items-center gap-3">
             <span className="w-9 text-center text-xs font-bold tabular-nums text-amber-300">{fmtNum(sliderVal)}</span>
             <input
@@ -469,13 +496,17 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
               {total > 0 ? fmtNum(total) : <Loader2 size={13} className="mx-auto animate-spin" />}
             </span>
           </div>
-          <div className="flex items-center justify-between pb-2 pt-0.5">
+          <div className={cn("flex items-center justify-between", shortScreen ? "pb-1 pt-0" : "pb-2 pt-0.5")}>
             <ToolBtn icon={<BookmarkIcon size={20} />} label="السابق" onClick={prev} />
             <ToolBtn icon={<Play size={20} />} label="التالي" onClick={next} />
             <ToolBtn icon={<BookmarkIcon size={20} />} label="العلامات" badge={pageBookmarks.length} onClick={() => openSheet("marks")} />
             <ToolBtn icon={<StickyNote size={20} />} label="ملاحظاتي" badge={bookNotes.length} onClick={() => openSheet("notes")} />
-            <ToolBtn icon={<Minus size={20} />} label="تصغير" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} />
-            <ToolBtn icon={<Plus size={20} />} label={`${fmtNum(zoom * 100)}٪`} onClick={() => setZoom((z) => Math.min(format === "pdf" ? 3 : 2, +(z + 0.1).toFixed(2)))} />
+            {!shortScreen && (
+              <>
+                <ToolBtn icon={<Minus size={20} />} label="تصغير" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} />
+                <ToolBtn icon={<Plus size={20} />} label={`${fmtNum(zoom * 100)}٪`} onClick={() => setZoom((z) => Math.min(format === "pdf" ? 3 : 2, +(z + 0.1).toFixed(2)))} />
+              </>
+            )}
             <ToolBtn icon={<Settings2 size={20} />} label="إعدادات" onClick={() => openSheet("settings")} />
           </div>
         </div>
@@ -527,7 +558,9 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
         onClose={() => setSheet(null)}
         bookTitle={book.title}
         page={cur.page}
-        getText={getText}
+        total={total}
+        viewerRef={viewerRef}
+        readSelection={() => window.getSelection()?.toString().trim() ?? ""}
         onSaveNote={(text, label) => {
           store.addNote({
             bookId,

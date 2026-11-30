@@ -1,0 +1,20 @@
+# تبعيات ومخرجات البناء
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# متغيرات البيئة (تحتوي مفاتيح)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ملفات المحرر
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# سجلات
+*.log
+npm-debug.log*

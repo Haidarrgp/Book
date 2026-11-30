@@ -8,6 +8,7 @@ import "@fontsource/noto-naskh-arabic/arabic-400.css";
 import "@fontsource/noto-naskh-arabic/arabic-600.css";
 import "./index.css";
 import App from "./App";
+import { registerPWA } from "./lib/pwa";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -15,8 +16,5 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
-if ("serviceWorker" in navigator && import.meta.env.PROD && location.protocol.startsWith("http")) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-  });
-}
+// تسجيل Service Worker مع إدارة تحديث واعية (انظر src/lib/pwa.ts)
+registerPWA();

@@ -84,9 +84,9 @@ export function Home({
   );
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 pb-32 pt-safe">
+    <div className="mx-auto max-w-2xl space-y-6 px-4 pb-6 pt-safe landscape:space-y-3">
       {/* الترويسة */}
-      <header className="flex items-center justify-between pt-5">
+      <header className="flex items-center justify-between pt-5 landscape:pt-1">
         <div>
           <p className="text-sm text-ink-300">{greeting()} 👋</p>
           <h1 className="text-2xl font-bold leading-tight">

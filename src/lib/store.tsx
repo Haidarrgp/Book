@@ -19,6 +19,7 @@ import type {
 import {
   deleteFile,
   deleteItem,
+  hasStorage,
   loadAll,
   putItem,
   saveFile,
@@ -131,19 +132,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const syncTimer = useRef<number | null>(null);
   const syncing = useRef(false);
 
-  // ---------- تحميل أولي من IndexedDB (صفر زمن انتظار) ----------
+  // ---------- تحميل أولي من IndexedDB ----------
+  // إن رفض المتصفح التخزين (تصفح خاص/WebView مقيّد) نعمل بذاكرة الجلسة بدل شاشة تحميل لا تنتهي.
   useEffect(() => {
     let off = false;
     (async () => {
-      const data = await loadAll();
-      if (off) return;
-      const created = seedBooks(data.books);
-      for (const b of created) await putItem("books", b);
-      setBooks([...data.books, ...created]);
-      setNotes(data.notes);
-      setBookmarks(data.bookmarks);
-      setSessions(data.sessions);
-      setReady(true);
+      try {
+        const data = hasStorage()
+          ? await loadAll()
+          : { books: [], notes: [], bookmarks: [], sessions: [] };
+        if (off) return;
+        const created = seedBooks(data.books);
+        if (hasStorage()) {
+          for (const b of created) {
+            try {
+              await putItem("books", b);
+            } catch {
+              /* حصة ممتلئة */
+            }
+          }
+        }
+        setBooks([...data.books, ...created]);
+        setNotes(data.notes);
+        setBookmarks(data.bookmarks);
+        setSessions(data.sessions);
+        setReady(true);
+      } catch (e) {
+        console.warn("storage unavailable", e);
+        if (!off) {
+          setBooks((prev) => (prev.length ? prev : seedBooks([])));
+          setReady(true);
+        }
+      }
     })();
     return () => {
       off = true;

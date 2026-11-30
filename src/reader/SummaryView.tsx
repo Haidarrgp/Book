@@ -3,13 +3,14 @@ import { Lightbulb } from "lucide-react";
 import { SEED_BOOKS, seedPageText } from "../lib/seed";
 import { fmtNum } from "../lib/utils";
 import { useGestures, type GestureCallbacks } from "./gestures";
+import { cn } from "../utils/cn";
 import type { ViewerApi, ViewerProps } from "./types";
 
 export const SummaryView = forwardRef<ViewerApi, ViewerProps & { seedKey?: string }>(function SummaryView(
   props,
   ref,
 ) {
-  const { seedKey, initialPage, initialScroll, zoom, onRelocate, onReady } = props;
+  const { seedKey, initialPage, initialScroll, zoom, compact, onRelocate, onReady } = props;
   const seed = SEED_BOOKS.find((b) => b.key === seedKey);
   const pages = seed?.pages ?? [];
   const total = pages.length;
@@ -81,6 +82,11 @@ export const SummaryView = forwardRef<ViewerApi, ViewerProps & { seedKey?: strin
       goToPage: go,
       goToLocation: () => {},
       getPageText: async () => seedPageText(seedKey, pageRef.current),
+      getTextAt: async (p: number) => {
+        const text = seedPageText(seedKey, p);
+        return { page: p, text, chars: text.replace(/\s/g, "").length, columns: 1, scanned: false };
+      },
+      canImage: false,
     }),
     [go, seedKey],
   );
@@ -89,11 +95,19 @@ export const SummaryView = forwardRef<ViewerApi, ViewerProps & { seedKey?: strin
   if (!p) return null;
 
   return (
-    <div ref={scrollRef} onScroll={onScroll} className="absolute inset-0 overflow-y-auto bg-ink-900 pb-32 pt-20">
+    <div
+      ref={scrollRef}
+      onScroll={onScroll}
+      className={cn("absolute inset-0 overflow-y-auto bg-ink-900", compact ? "pb-24 pt-14" : "pb-32 pt-20")}
+      style={{
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
+    >
       <article
         key={page}
-        className="reader-prose mx-auto max-w-2xl animate-rise px-6 font-read text-ink-100"
-        style={{ fontSize: `${19 * zoom}px`, lineHeight: 2.05 }}
+        className={cn("reader-prose mx-auto max-w-2xl animate-rise font-read text-ink-100", compact ? "px-4" : "px-6")}
+        style={{ fontSize: `${(compact ? 17 : 19) * zoom}px`, lineHeight: 2.05 }}
       >
         <div className="mb-3 flex items-center gap-2 font-sans text-xs font-medium text-amber-400/90">
           <span className="rounded-full bg-amber-400/12 px-2.5 py-1">{seed?.title}</span>

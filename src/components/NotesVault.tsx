@@ -69,7 +69,7 @@ export function NotesVault({ onJump }: { onJump: (t: ReaderTarget) => void }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 px-4 pb-32 pt-safe">
+    <div className="mx-auto max-w-2xl space-y-4 px-4 pb-6 pt-safe">
       <header className="flex items-center justify-between pt-5">
         <div>
           <h1 className="text-2xl font-bold">خزنة الملاحظات</h1>
