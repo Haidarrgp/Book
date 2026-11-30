@@ -1,5 +1,5 @@
 // Service Worker بسيط: تخزين مؤقت للتطبيق ليعمل دون اتصال
-const CACHE = "reader-v1";
+const CACHE = "reader-v2";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
