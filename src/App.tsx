@@ -15,8 +15,7 @@ type Tab = "home" | "notes" | "activity" | "learn";
 const TABS: { id: Tab; label: string; icon: typeof HomeIcon }[] = [
   { id: "home", label: "الرئيسية", icon: HomeIcon },
   { id: "notes", label: "الملاحظات", icon: NotebookPen },
-  { id: "activity", label: "نشاطي", icon: BarChart3 },
-  { id: "learn", label: "المختبر", icon: Brain },
+  { id: "activity", label: "نشاطي", icon: BarChart3 },\n  { id: "learn", label: "المختبر", icon: Brain },
 ];
 
 function Shell() {
@@ -60,8 +59,7 @@ function Shell() {
           <Home onOpen={openReader} onDetail={(b) => setDetailId(b.id)} onAdd={() => setAddOpen(true)} />
         )}
         {tab === "notes" && <NotesVault onJump={openReader} />}
-        {tab === "activity" && <Activity />}
-        {tab === "learn" && <LearningHub />}
+        {tab === "activity" && <Activity />}\n        {tab === "learn" && <LearningHub />}
       </main>
 
       <nav className="glass pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-ink-700/60">

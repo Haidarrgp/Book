@@ -181,14 +181,10 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
   const prev = useCallback(() => viewerRef.current?.prev(), []);
   const nextOnLeft = prefs.swipeDir === "rtl";
 
-  const onTap = useCallback(
-    (ratio: number) => {
-      if (ratio < 0.22) (nextOnLeft ? next : prev)();
-      else if (ratio > 0.78) (nextOnLeft ? prev : next)();
-      else setChrome((c) => !c);
-    },
-    [next, prev, nextOnLeft],
-  );
+  const onTap = useCallback((_ratio: number) => {
+    // Tap only toggles reader controls; page changes are button-driven.
+    setChrome((c) => !c);
+  }, []);
   const onSwipe = useCallback(
     (dir: "left" | "right") => {
       const isNext = prefs.swipeDir === "rtl" ? dir === "right" : dir === "left";
