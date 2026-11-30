@@ -474,7 +474,7 @@ export function Reader({ target, onClose }: { target: ReaderTarget; onClose: () 
             </span>
           </div>
           <div className="flex items-center justify-between pb-2 pt-0.5">
-            <ToolBtn icon={<BookmarkIcon size={20} />} label="العلامات" badge={pageBookmarks.length} onClick={() => openSheet("marks")} />
+            <ToolBtn icon={<BookmarkIcon size={20} />} label="السابق" onClick={prev} />\n            <ToolBtn icon={<Play size={20} />} label="التالي" onClick={next} />\n            <ToolBtn icon={<BookmarkIcon size={20} />} label="العلامات" badge={pageBookmarks.length} onClick={() => openSheet("marks")} />
             <ToolBtn icon={<StickyNote size={20} />} label="ملاحظاتي" badge={bookNotes.length} onClick={() => openSheet("notes")} />
             <ToolBtn icon={<Minus size={20} />} label="تصغير" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} />
             <ToolBtn icon={<Plus size={20} />} label={`${fmtNum(zoom * 100)}٪`} onClick={() => setZoom((z) => Math.min(format === "pdf" ? 3 : 2, +(z + 0.1).toFixed(2)))} />
